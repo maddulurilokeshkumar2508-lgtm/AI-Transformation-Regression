@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+env/
+datasets/
+*.csv
+*.dta
+*.zip
+*.xlsx
+*.png
+.env
+.env.*
+.streamlit/secrets.toml
+.vscode/
+Thumbs.db
