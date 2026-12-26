@@ -162,3 +162,119 @@ average_results.to_csv(
 print("\nModel evaluation results saved successfully")
 print("Best performing method:", average_results.idxmin())
 print("Lowest average MAE:", average_results.min())
+
+# ==========================================
+# Ridge and Lasso Regularization Experiment
+# ==========================================
+
+from sklearn.linear_model import Ridge, Lasso
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+
+regularized_models = {
+    "Ridge Regression": make_pipeline(
+        StandardScaler(),
+        Ridge(alpha=1.0)
+    ),
+    "Lasso Regression": make_pipeline(
+        StandardScaler(),
+        Lasso(alpha=0.1, max_iter=10000)
+    )
+}
+
+# Preserve existing model predictions
+predictions = {
+    "Linear Regression": y_pred,
+    "Baseline": baseline_pred,
+    "Polynomial Regression": poly_pred
+}
+
+# Train Ridge and Lasso
+for name, reg_model in regularized_models.items():
+    reg_model.fit(X_train, y_train)
+    predictions[name] = reg_model.predict(X_test)
+
+# Compare all five methods
+final_results = []
+
+for name, pred in predictions.items():
+    final_results.append({
+        "Model": name,
+        "MAE": mean_absolute_error(y_test, pred),
+        "RMSE": root_mean_squared_error(y_test, pred),
+        "R2": r2_score(y_test, pred)
+    })
+
+final_results_df = pd.DataFrame(final_results)
+
+print("\nFinal Model Comparison:")
+print(final_results_df.round(4).to_string(index=False))
+
+final_results_df.to_csv(
+    "datasets/final_regression_comparison.csv",
+    index=False
+)
+
+# Time-series cross-validation
+regularization_cv = []
+
+for fold, (train_idx, test_idx) in enumerate(tscv.split(X), 1):
+
+    X_tr = X.iloc[train_idx]
+    X_te = X.iloc[test_idx]
+    y_tr = y.iloc[train_idx]
+    y_te = y.iloc[test_idx]
+
+    fold_result = {
+        "Fold": fold
+    }
+
+    for name, reg_model in regularized_models.items():
+        reg_model.fit(X_tr, y_tr)
+        pred = reg_model.predict(X_te)
+
+        fold_result[name + " MAE"] = mean_absolute_error(
+            y_te, pred
+        )
+
+    regularization_cv.append(fold_result)
+
+regularization_cv_df = pd.DataFrame(regularization_cv)
+
+combined_cv = results_df.merge(
+    regularization_cv_df,
+    on="Fold"
+)
+
+print("\nFinal Cross-Validation Results:")
+print(combined_cv.round(4).to_string(index=False))
+
+final_average = combined_cv.drop(columns="Fold").mean()
+
+print("\nFinal Average MAE:")
+print(final_average.round(4))
+
+print("\nBest Method:", final_average.idxmin())
+
+combined_cv.to_csv(
+    "datasets/final_cross_validation.csv",
+    index=False
+)
+
+# Final comparison graph
+plt.figure(figsize=(10, 6))
+
+plt.barh(
+    final_results_df["Model"],
+    final_results_df["MAE"],
+    color="steelblue"
+)
+
+plt.xlabel("Mean Absolute Error")
+plt.title("Final Regression Model Comparison")
+plt.tight_layout()
+
+plt.savefig("final_regression_comparison.png", dpi=300)
+plt.close()
+
+print("\nRegularization experiment completed successfully")
